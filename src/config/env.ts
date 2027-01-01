@@ -21,8 +21,9 @@ if (!parsed.success) {
 
 export const env = {
   ...parsed.data,
-  corsOrigins:
-    parsed.data.CORS_ORIGIN === '*'
-      ? '*'
-      : parsed.data.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean)
+corsOrigins: process.env.CORS_ORIGIN
+  ?.split(',')
+  .map(origin => origin.trim()) || [],
 };
+
+

@@ -22,10 +22,12 @@ app.set('trust proxy', 1);
 
 // Security, CORS, compression & logging
 app.use(helmet({ contentSecurityPolicy: false }));
+
 app.use(
   cors({
     origin: env.corsOrigins,
-    methods: ['GET', 'POST', 'OPTIONS']
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    credentials: true
   })
 );
 app.use(compression());
