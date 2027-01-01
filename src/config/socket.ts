@@ -5,19 +5,33 @@ import { env } from './env';
 const connectedUserIds = new Set<string>();
 
 export function initSocket(httpServer: http.Server): SocketIOServer {
-  const corsOrigin = env.corsOrigins as string | string[];
-  const isWildcardCors = corsOrigin === '*';
+  const configuredOrigins = (Array.isArray(env.corsOrigins)
+    ? env.corsOrigins
+    : [env.corsOrigins]
+  ).filter(Boolean);
+  const isWildcardCors = configuredOrigins.includes('*');
 
   const io = new SocketIOServer(httpServer, {
-    transports: ['websocket', 'polling'],
+    transports: ['polling', 'websocket'],
     pingTimeout: 20000,
     pingInterval: 25000,
     cors: {
-      origin: env.NODE_ENV === 'development' ? true : env.corsOrigins,
+      origin:
+        env.NODE_ENV === 'development'
+          ? true
+          : isWildcardCors
+            ? '*'
+            : configuredOrigins,
       methods: ['GET', 'POST'],
       ...(isWildcardCors ? {} : { credentials: true }),
     },
   });
+
+  console.log(
+    `[Socket.IO] Initialized (env=${env.NODE_ENV}, corsOrigins=${
+      isWildcardCors ? '*' : configuredOrigins.join(',')
+    })`
+  );
 
   const broadcastLiveCount = () => {
     io.emit('liveUsersCount', connectedUserIds.size);
@@ -25,19 +39,25 @@ export function initSocket(httpServer: http.Server): SocketIOServer {
 
   io.on('connection', (socket) => {
     connectedUserIds.add(socket.id);
+    console.log(
+      `[Socket.IO] Connected: ${socket.id} | transport=${socket.conn.transport.name} | liveUsers=${connectedUserIds.size}`
+    );
     broadcastLiveCount();
 
     socket.on('requestLiveUsersCount', () => {
       socket.emit('liveUsersCount', connectedUserIds.size);
     });
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason) => {
       connectedUserIds.delete(socket.id);
+      console.log(
+        `[Socket.IO] Disconnected: ${socket.id} | reason=${reason} | liveUsers=${connectedUserIds.size}`
+      );
       broadcastLiveCount();
     });
 
     socket.on('error', (err) => {
-      console.error(`Socket error (${socket.id}):`, err);
+      console.error(`[Socket.IO] Error (${socket.id}):`, err);
     });
   });
 
