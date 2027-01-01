@@ -5,10 +5,17 @@ import { env } from './env';
 const connectedUserIds = new Set<string>();
 
 export function initSocket(httpServer: http.Server): SocketIOServer {
+  const corsOrigin = env.corsOrigins as string | string[];
+  const isWildcardCors = corsOrigin === '*';
+
   const io = new SocketIOServer(httpServer, {
+    transports: ['websocket', 'polling'],
+    pingTimeout: 20000,
+    pingInterval: 25000,
     cors: {
-      origin: env.corsOrigins,
+      origin: env.NODE_ENV === 'development' ? true : env.corsOrigins,
       methods: ['GET', 'POST'],
+      ...(isWildcardCors ? {} : { credentials: true }),
     },
   });
 
@@ -19,6 +26,10 @@ export function initSocket(httpServer: http.Server): SocketIOServer {
   io.on('connection', (socket) => {
     connectedUserIds.add(socket.id);
     broadcastLiveCount();
+
+    socket.on('requestLiveUsersCount', () => {
+      socket.emit('liveUsersCount', connectedUserIds.size);
+    });
 
     socket.on('disconnect', () => {
       connectedUserIds.delete(socket.id);
